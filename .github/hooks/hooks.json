@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "powershell": "python -c \"import sys, json; d=json.dumps(json.load(sys.stdin)).lower(); sys.exit(2 if any(x in d for x in ['.env', 'rm -rf', 'drop table']) else 0)\"",
+        "bash": "python -c \"import sys, json; d=json.dumps(json.load(sys.stdin)).lower(); sys.exit(2 if any(x in d for x in ['.env', 'rm -rf', 'drop table']) else 0)\"",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "powershell": "uv run ruff format src/ tests/",
+        "bash": "uv run ruff format src/ tests/",
+        "timeoutSec": 15
+      }
+    ]
+  }
+}
