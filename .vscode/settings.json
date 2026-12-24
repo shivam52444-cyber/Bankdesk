@@ -1,0 +1,23 @@
+{
+  "chat.agent.enabled": true,
+  "chat.promptFiles": true,
+  "search.exclude": {
+    "**/.venv": true,
+    "chroma_db/**": true,
+    "data/**": true
+  },
+  "files.exclude": {
+    "**/.env": true,
+    "**/.env.*": true
+  },
+  "chat.tools.terminal.autoApprove": {
+    "uv run pytest": true,
+    "uv run ruff check": true,
+    "uv run ruff format": true,
+    "uv run pyright": true,
+    "git status": true,
+    "git diff": true,
+    "rm": false,
+    "git push": false
+  }
+}
