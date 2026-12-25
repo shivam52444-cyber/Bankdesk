@@ -237,6 +237,9 @@ def validate_cases_against_chunks(
             )
 
 
+import time
+from google.genai.errors import ClientError
+
 def build_evaluation_dataset(
     cases: list[GoldenCase],
     chunks: list[ChunkRecord],
@@ -248,7 +251,7 @@ def build_evaluation_dataset(
         from rag_app import generator, retriever
 
     samples: list[SingleTurnSample] = []
-    for case in cases:
+    for idx, case in enumerate(cases, start=1):
         expected_pair_set = {
             (page["source"], page["page"]) for page in case["expected_pages"]
         }
@@ -260,8 +263,22 @@ def build_evaluation_dataset(
         contexts = [chunk["text"] for _, chunk in context_records]
         context_ids = [_context_id(index, chunk) for index, chunk in context_records]
         if execute_rag:
-            actual_context = retriever.retrieve(case["question"], k=k)
-            response = generator.generate_answer(case["question"], actual_context)
+            print(f"[{idx}/{len(cases)}] Running: {case['id']}")
+            while True:
+                try:
+                    actual_context = retriever.retrieve(case["question"], k=k)
+                    response = generator.generate_answer(case["question"], actual_context)
+                    break
+                except ClientError as exc:
+                    if exc.code == 429:
+                        print("Rate limit (15 RPM) hit. Waiting 60s...")
+                        time.sleep(60)
+                    else:
+                        raise
+                except Exception as exc:
+                    print(f"Network hiccup ({type(exc).__name__}). Retrying in 10s...")
+                    time.sleep(10)
+            time.sleep(5)
             retrieved_contexts = [
                 cast(str, chunk.get("text")) for chunk in actual_context
             ]
@@ -285,7 +302,6 @@ def build_evaluation_dataset(
             )
         )
     return EvaluationDataset(samples=samples)
-
 
 class ExplicitCorrectnessJudge(BaseMetric):
     def __init__(self) -> None:
