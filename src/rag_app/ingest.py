@@ -1,13 +1,13 @@
 import json
 import time
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, cast
 
 import faiss
 import numpy as np
 from google import genai
 from google.genai.errors import ClientError
-from google.genai.types import EmbedContentResponse
+from google.genai.types import ContentListUnion, EmbedContentResponse
 from pypdf import PdfReader
 
 from rag_app.config import (
@@ -88,7 +88,7 @@ def _embed_chunks(
             try:
                 response = gemini_client.models.embed_content(
                     model=EMBED_MODEL,
-                    contents=batch,
+                    contents=cast(ContentListUnion, batch),
                 )
                 break
             except ClientError as exc:
@@ -103,7 +103,6 @@ def _embed_chunks(
             raise RuntimeError("Gemini returned an unexpected embedding count")
         embeddings.extend(batch_embeddings)
     return embeddings
-
 
 
 def ingest(

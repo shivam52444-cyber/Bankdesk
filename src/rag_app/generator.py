@@ -24,6 +24,7 @@ def generate_answer(
     prompt = (
         "Answer ONLY from the supplied context. "
         "If the context is missing or does not contain the answer, "
+        "Answer the user's question using ONLY the provided context chunks. Even if the question is in Hindi/Hinglish and context is in English, synthesize the answer accurately from the context. Only say 'I don't know' if the context has zero relevant information."
         'say exactly "I don\'t know".\n\n'
         f"Question: {question}\n\n"
         f"Context:\n{_context_prompt(context)}"

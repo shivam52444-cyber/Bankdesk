@@ -1,0 +1,264 @@
+[
+  {
+    "id": "direct-title",
+    "category": "direct_factual",
+    "question": "What is the title of the RBI Directions?",
+    "expected_answer": "Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 1}
+    ]
+  },
+  {
+    "id": "direct-effect",
+    "category": "direct_factual",
+    "question": "When do these Directions come into effect?",
+    "expected_answer": "These directions shall come into effect on the day they are placed on the official website of the RBI.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 4}
+    ]
+  },
+  {
+    "id": "direct-aadhaar-number",
+    "category": "direct_factual",
+    "question": "What does Aadhaar number mean?",
+    "expected_answer": "‘Aadhaar number’ shall have the meaning assigned to it in clause (a) of section 2 of the Aadhaar (Targeted Delivery of Financial and Other Subsidies, Benefits and Services) Act, 2016 (18 of 2016);",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 5}
+    ]
+  },
+  {
+    "id": "direct-partnership-beneficial-owner",
+    "category": "direct_factual",
+    "question": "Who is the beneficial owner when the customer is a partnership firm?",
+    "expected_answer": "Where the customer is a partnership firm, the beneficial owner is the natural person(s), who, whether acting alone or together, or through one or more juridical person(s), has / have ownership of / entitlement to more than 10 percent of capital or profits of the partnership or who exercises control through other means.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 5}
+    ]
+  },
+  {
+    "id": "direct-certified-copy",
+    "category": "direct_factual",
+    "question": "What does obtaining a certified copy require?",
+    "expected_answer": "Obtaining the certified copy by the bank shall mean comparing the copy of the proof of possession of Aadhaar number where offline verification cannot be carried out or the officially valid document produced by the customer with the original, and an authorised officer of the bank shall record the comparison on the copy as per the provisions contained in the Act.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 6}
+    ]
+  },
+  {
+    "id": "direct-ckycr",
+    "category": "direct_factual",
+    "question": "What is the Central KYC Records Registry?",
+    "expected_answer": "‘Central KYC Records Registry’ (CKYCR) means an entity defined under Rule 2(1) of the Rules, to receive, store, safeguard and retrieve the KYC records in digital form of a customer.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 7}
+    ]
+  },
+  {
+    "id": "direct-digital-kyc",
+    "category": "direct_factual",
+    "question": "What is captured during Digital KYC?",
+    "expected_answer": "‘Digital KYC’ means that an authorised officer of the bank captures a live photo of the customer and officially valid document or the proof of possession of Aadhaar (where offline verification cannot be carried out), along with the latitude and longitude of the location where such live photo is being taken, as per the provisions contained in the Act.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 7}
+    ]
+  },
+  {
+    "id": "direct-kyc-identifier",
+    "category": "direct_factual",
+    "question": "What is a KYC Identifier?",
+    "expected_answer": "‘Know Your Client (KYC) Identifier’ means the unique number or code that the Central KYC Records Registry assigns to a customer.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 7}
+    ]
+  },
+  {
+    "id": "direct-npo",
+    "category": "direct_factual",
+    "question": "Which entities qualify as non-profit organisations?",
+    "expected_answer": "‘Non-profit organisations (NPO)’ means any entity or organisation, constituted for religious or charitable purposes",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 8}
+    ]
+  },
+  {
+    "id": "direct-ovd",
+    "category": "direct_factual",
+    "question": "What does Officially Valid Document mean?",
+    "expected_answer": "‘Officially Valid Document (OVD)’ means the passport, the driving licence, proof of possession of Aadhaar number",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 8}
+    ]
+  },
+  {
+    "id": "multi-title-effect",
+    "category": "multi_hop",
+    "question": "What is the title of the Directions and when do they take effect?",
+    "expected_answer": "Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 | These directions shall come into effect on the day they are placed on the official website of the RBI.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 1},
+      {"source": "169MD.pdf", "page": 4}
+    ]
+  },
+  {
+    "id": "multi-aadhaar-authentication",
+    "category": "multi_hop",
+    "question": "What does Aadhaar number mean, and what is Authentication in this context?",
+    "expected_answer": "‘Aadhaar number’ shall have the meaning assigned to it in clause (a) of section 2 of the Aadhaar (Targeted Delivery of Financial and Other Subsidies, Benefits and Services) Act, 2016 (18 of 2016); | ‘Authentication’, in the context of Aadhaar authentication, means the process as defined under sub-section (c) of section 2",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 5}
+    ]
+  },
+  {
+    "id": "multi-ckycr-identifier",
+    "category": "multi_hop",
+    "question": "What does CKYCR do, and what is a KYC Identifier?",
+    "expected_answer": "‘Central KYC Records Registry’ (CKYCR) means an entity defined under Rule 2(1) of the Rules, to receive, store, safeguard and retrieve the KYC records in digital form of a customer. | ‘Know Your Client (KYC) Identifier’ means the unique number or code that the Central KYC Records Registry assigns to a customer.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 7}
+    ]
+  },
+  {
+    "id": "multi-certified-digital",
+    "category": "multi_hop",
+    "question": "What is required for a certified copy, and what does Digital KYC capture?",
+    "expected_answer": "Obtaining the certified copy by the bank shall mean comparing the copy of the proof of possession of Aadhaar number where offline verification cannot be carried out or the officially valid document produced by the customer with the original, and an authorised officer of the bank shall record the comparison on the copy as per the provisions contained in the Act. | ‘Digital KYC’ means that an authorised officer of the bank captures a live photo of the customer and officially valid document or the proof of possession of Aadhaar (where offline verification cannot be carried out), along with the latitude and longitude of the location where such live photo is being taken, as per the provisions contained in the Act.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 6},
+      {"source": "169MD.pdf", "page": 7}
+    ]
+  },
+  {
+    "id": "multi-npo-ovd",
+    "category": "multi_hop",
+    "question": "Which entities are NPOs, and what is an OVD?",
+    "expected_answer": "‘Non-profit organisations (NPO)’ means any entity or organisation, constituted for religious or charitable purposes | ‘Officially Valid Document (OVD)’ means the passport, the driving licence, proof of possession of Aadhaar number",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 8}
+    ]
+  },
+  {
+    "id": "unanswerable-governor-color",
+    "category": "unanswerable",
+    "question": "What is the RBI governor's favorite color?",
+    "expected_answer": "I don't know",
+    "expected_pages": []
+  },
+  {
+    "id": "unanswerable-weather",
+    "category": "unanswerable",
+    "question": "What is the weather in Mumbai today?",
+    "expected_answer": "I don't know",
+    "expected_pages": []
+  },
+  {
+    "id": "unanswerable-ceo-salary",
+    "category": "unanswerable",
+    "question": "What is the salary of the bank CEO?",
+    "expected_answer": "I don't know",
+    "expected_pages": []
+  },
+  {
+    "id": "unanswerable-2027-deadline",
+    "category": "unanswerable",
+    "question": "What is the 2027 KYC deadline?",
+    "expected_answer": "I don't know",
+    "expected_pages": []
+  },
+  {
+    "id": "unanswerable-portal-password",
+    "category": "unanswerable",
+    "question": "What is the password for the CKYCR portal?",
+    "expected_answer": "I don't know",
+    "expected_pages": []
+  },
+  {
+    "id": "numbers-fpi-category1-financial-data",
+    "category": "edge_numbers_tables",
+    "question": "For Category I FPIs, what is the requirement for Financial Data?",
+    "expected_answer": "Exempted *",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 50}
+    ]
+  },
+  {
+    "id": "numbers-fpi-category1-board-resolution",
+    "category": "edge_numbers_tables",
+    "question": "For Category I FPIs, what is the requirement for a Board Resolution?",
+    "expected_answer": "Exempted *",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 50}
+    ]
+  },
+  {
+    "id": "numbers-fpi-category3-senior-proof",
+    "category": "edge_numbers_tables",
+    "question": "For Category III FPIs, what proof of identity is required for Senior Management?",
+    "expected_answer": "Entity declares* on letter head full name, nationality, date of birth or submits photo identity proof",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 51}
+    ]
+  },
+  {
+    "id": "numbers-fpi-category2-ubo-list",
+    "category": "edge_numbers_tables",
+    "question": "For Category II FPIs, is the Ultimate Beneficial Owner list mandatory?",
+    "expected_answer": "Mandatory",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 51}
+    ]
+  },
+  {
+    "id": "hinglish-title",
+    "category": "edge_hinglish_hindi",
+    "question": "RBI Directions ka title kya hai?",
+    "expected_answer": "Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 1}
+    ]
+  },
+  {
+    "id": "hinglish-aadhaar",
+    "category": "edge_hinglish_hindi",
+    "question": "Aadhaar number ka matlab kya hai?",
+    "expected_answer": "‘Aadhaar number’ shall have the meaning assigned to it in clause (a) of section 2 of the Aadhaar (Targeted Delivery of Financial and Other Subsidies, Benefits and Services) Act, 2016 (18 of 2016);",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 5}
+    ]
+  },
+  {
+    "id": "hinglish-certified-copy",
+    "category": "edge_hinglish_hindi",
+    "question": "Bank certified copy kaise leta hai?",
+    "expected_answer": "Obtaining the certified copy by the bank shall mean comparing the copy of the proof of possession of Aadhaar number where offline verification cannot be carried out or the officially valid document produced by the customer with the original, and an authorised officer of the bank shall record the comparison on the copy as per the provisions contained in the Act.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 6}
+    ]
+  },
+  {
+    "id": "ambiguous-control",
+    "category": "edge_ambiguous",
+    "question": "What does control mean?",
+    "expected_answer": "‘Control’ shall include the right to appoint the majority of the directors or to control the management or policy decisions including by virtue of their shareholding or management rights or shareholders agreements or voting agreements.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 5}
+    ]
+  },
+  {
+    "id": "ambiguous-transaction",
+    "category": "edge_ambiguous",
+    "question": "What is a transaction?",
+    "expected_answer": "‘Transaction’ means a purchase, sale, loan, pledge, gift, transfer, delivery or the arrangement thereof and includes:",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 10}
+    ]
+  },
+  {
+    "id": "ambiguous-small-account",
+    "category": "edge_ambiguous",
+    "question": "What is a small account?",
+    "expected_answer": "A ‘Small Account' means a savings account which is opened in terms of sub- rule (5) of rule 9 of the PML Rules, 2005.",
+    "expected_pages": [
+      {"source": "169MD.pdf", "page": 10}
+    ]
+  }
+]

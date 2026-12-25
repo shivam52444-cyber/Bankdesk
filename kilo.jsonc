@@ -1,0 +1,31 @@
+{
+  "$schema": "https://kilo.ai",
+  "permission": {
+    "read": {
+      "*": "allow",
+      "*.env*": "deny",
+      "**/.env*": "deny"
+    },
+    "edit": {
+      "*": "ask",
+      "*.env*": "deny",
+      "**/.env*": "deny"
+    },
+    "grep": {
+      "*": "allow",
+      "*.env*": "deny",
+      "**/.env*": "deny"
+    },
+    "bash": {
+      "*": "ask",
+      "*.env*": "deny",
+      "*rm -rf*": "deny",
+      "*DROP TABLE*": "deny",
+      "*drop table*": "deny",
+      "uv run ruff *": "allow",
+      "uv run pytest *": "allow",
+      "git status": "allow",
+      "git diff *": "allow"
+    }
+  }
+}

@@ -52,6 +52,7 @@ def test_load_api_key_raises_when_missing(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_ingest_embeds_and_saves_page_chunks(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     page = Mock()
     page.extract_text.return_value = "x" * 850
@@ -86,7 +87,8 @@ def test_ingest_embeds_and_saves_page_chunks(
     write_index = Mock()
     monkeypatch.setattr(ingest.faiss, "write_index", write_index)
 
-    count = ingest.ingest(pdf_dir="data/", vector_dir="vector_store/")
+    vector_dir = tmp_path / "vector_store"
+    count = ingest.ingest(pdf_dir="data/", vector_dir=str(vector_dir))
 
     assert count == 2
     models.embed_content.assert_called_once_with(
@@ -97,15 +99,13 @@ def test_ingest_embeds_and_saves_page_chunks(
     index.add.assert_called_once()
     write_index.assert_called_once_with(
         index,
-        str(Path("vector_store") / "index.faiss"),
+        str(vector_dir / "index.faiss"),
     )
-    assert Path("vector_store/chunks.json").exists()
-    assert json.loads(Path("vector_store/chunks.json").read_text()) == [
+    assert (vector_dir / "chunks.json").exists()
+    assert json.loads((vector_dir / "chunks.json").read_text()) == [
         {"text": "x" * 800, "source": "report.pdf", "page": 1},
         {"text": "x" * 200, "source": "report.pdf", "page": 1},
     ]
-    Path("vector_store/chunks.json").unlink()
-    Path("vector_store").rmdir()
 
 
 def test_retrieve_embeds_query_and_searches_faiss(

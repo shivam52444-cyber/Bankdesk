@@ -8,7 +8,9 @@
   },
   "files.exclude": {
     "**/.env": true,
-    "**/.env.*": true
+    "**/.env.*": true,
+    "**/.kilo*": true,
+    "**/kilo.jsonc": true
   },
   "chat.tools.terminal.autoApprove": {
     "uv run pytest": true,
