@@ -148,3 +148,9 @@ set "PYTHONPATH=src" && uv run python tests/eval_rag.py --execute-rag --mode rew
 
 ### Iteration 5: Selective Hinglish Query Normalization (`retrieve_rewritten_reranked`)
 * **Engineering Fix:** Added a zero-overhead heuristic detector (`_needs_query_rewrite`) so clean English queries incur **0 extra API calls**, while Hinglish/Hindi queries are translated into formal RBI regulatory English before retrieval and Cross-Encoder reranking.
+
+
+> **TL;DR / Recommended Default**
+> - **English / Precision queries:** Use **Hybrid (FAISS + BM25) + Cross-Encoder Reranker** (fixed 800-char chunks) for the best balance of recall (`0.7667`) and chunk ID precision (`0.3540`).
+> - **Hinglish / Code-mixed queries:** Enable the **Hinglish Rewriter + Reranker** (`--mode rewritten`) to reach the highest overall answer accuracy (`0.9091` semantic similarity).
+> - **Retrieval depth:** Cap **`k` at 4–5** (`k=8→10` yields zero recall gain while increasing context bloat and latency).
