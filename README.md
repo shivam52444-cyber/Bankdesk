@@ -4,7 +4,98 @@ An end-to-end Retrieval-Augmented Generation (RAG) system built on **RBI KYC Mas
 
 ---
 
-## 1. Master Benchmark Matrix (All 12 Controlled Runs)
+## 1. Project Architecture & Repository Layout
+
+```text
+├── data/                           # Source regulatory PDFs (169MD.pdf)
+|__.vscode/                         setting.json
+|____AGENTS.md
+|____.github/agents                #(builder.agent.md,architect.agent.md,reviewer.aent.md)
+|_____.github/hooks               #(hooks)
+|______.github/prompts              #reusablepropts
+|_______.kilo/                     #Kilo code setup
+|_____________                     #env file                      
+├── vector_store/                 # Persisted FAISS index & fixed-chunk metadata
+├── result/                       # Saved JSON benchmark reports across k & retrieval modes
+├── src/rag_app/
+│   ├── config.py                 # Model names, paths, and environment loading
+│   ├── ingest.py                 # Fixed-overlap & Recursive Semantic PDF chunking + FAISS indexing
+│   ├── retriever.py              # Bi-Encoder FAISS, Okapi BM25 + RRF Hybrid, Cross-Encoder & Hinglish Rewriter
+│   ├── reranker.py               # Lazy-loaded Cross-Encoder reranking (ms-marco-MiniLM)
+│   ├── generator.py              # Grounded answer synthesis with strict refusal guardrails
+│   └── main.py                   # CLI entrypoint for ingestion and side-by-side querying
+└── tests/
+    ├── golden_dataset.json       # 30 stratified evaluation cases across 6 categories
+    ├── eval_rag.py               # Evaluation harness (Semantic Similarity, Semantic Context Precision, nDCG@k, Recall
+    └── test_rag.py               # Unit & regression test suite (pytest)
+```
+
+---
+
+## 2. Quickstart & How to Run
+
+### Prerequisites
+* Python 3.12+
+* [`uv`](https://astral.sh) (recommended) or `pip`
+* A Google Gemini API key
+
+### Step 1: Clone & Install Dependencies
+```bash
+git clone <your-repo-url>
+cd <your-repo-folder>
+uv sync
+```
+
+### Step 2: Configure Environment Variables
+Create a `.env` file in the project root:
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+```
+
+### Step 3: Ingest PDFs & Build the FAISS Vector Store
+Place your regulatory PDF inside `data/` and run ingestion:
+```bash
+# Windows (PowerShell / CMD)
+set "PYTHONPATH=src" && uv run python -m rag_app.main --ingest
+
+# Linux / macOS
+PYTHONPATH=src uv run python -m rag_app.main --ingest
+```
+
+To build a separate vector store using **Recursive Semantic Chunking**:
+```bash
+set "PYTHONPATH=src" && uv run python -c "from rag_app.ingest import ingest; ingest(vector_dir='vector_store_semantic', strategy='semantic')"
+```
+
+### Step 4: Run Interactive Queries (Baseline vs. Reranked)
+```bash
+set "PYTHONPATH=src" && uv run python -m rag_app.main --query "What are the customer due diligence requirements for Category III FPIs?"
+```
+
+### Step 5: Run Unit Tests & Linting
+```bash
+uv run pytest
+uv run ruff check .
+```
+
+### Step 6: Run the Evaluation Harness (`eval_rag.py`)
+```bash
+# 1. Fast Dry-Run (0 API calls — validates dataset & metric math)
+set "PYTHONPATH=src" && uv run python tests/eval_rag.py --k 5
+
+# 2. Live Comparison (Baseline Bi-Encoder vs. Cross-Encoder Reranked)
+set "PYTHONPATH=src" && uv run python tests/eval_rag.py --execute-rag --mode compare --k 5 --output result/rag_compare_k5.json
+
+# 3. Live Hybrid Search (60% FAISS + 40% BM25 RRF + Cross-Encoder)
+set "PYTHONPATH=src" && uv run python tests/eval_rag.py --execute-rag --mode hybrid --k 5 --output result/rag_hybrid_k5.json
+
+# 4. Live Hinglish Query Rewriter + Cross-Encoder Reranked
+set "PYTHONPATH=src" && uv run python tests/eval_rag.py --execute-rag --mode rewritten --k 5 --output result/rag_rewritten_k5.json
+```
+
+---
+
+## 3. Master Benchmark Matrix (All 12 Controlled Runs)
 
 > **Setup Invariants:** Same LLM generator (`gemini-3.5-flash-lite`), same embedding model, and the exact same 30-case golden dataset across all runs to isolate retrieval and chunking impact without model-drift bias.
 
@@ -34,53 +125,26 @@ An end-to-end Retrieval-Augmented Generation (RAG) system built on **RBI KYC Mas
 
 ---
 
-## 2. Iterative Engineering Log: Hypotheses, Diagnostics & Fixes
-
-Instead of blindly tuning parameters, every architectural change was driven by diagnosing specific metric anomalies:
+## 4. Iterative Engineering Log: Hypotheses, Diagnostics & Fixes
 
 ### Iteration 1: Solving the "High nDCG (`0.656`), Low Context Precision (`0.298`)" Paradox
 * **Observation:** On the `k=5` baseline, `page_recall_at_k` was strong (`0.800`) and `nDCG@5` was solid (`0.656`), yet `context_precision_at_k` was stuck at `0.298`. Similarly, `exact_match` (`0.20`) and `explicit_groundedness` (`0.067`) looked artificially low despite accurate LLM answers.
 * **Root-Cause Diagnosis:**
-  1. **Ranking Inversion:** Relevant chunks were being retrieved in slots 3–5 rather than Rank 1–2, penalizing Average Precision.
-  2. **Page-Level Denominator Bias:** In `eval_rag.py`, `reference_context_ids` included *all* chunks belonging to an expected PDF page (often 4–6 chunks per page), even when the answer resided in a single chunk. Retrieving that 1 exact answer chunk at Rank 1 yielded `1/4 = 0.25` precision—a false negative.
-  3. **Lexical Rigidity:** Legal text paraphrased by Gemini failed strict string equality (`exact_match`), even when semantically 100% faithful.
-* **Engineering Fix:**
-  * Introduced a **Two-Stage Retrieval Pipeline** (`fetch_k=15..20` via FAISS Bi-Encoder $\rightarrow$ `top_k=4..5` via Cross-Encoder `ms-marco-MiniLM`).
-  * Engineered a single-call batch-embedded **`SemanticContextPrecision`** and **`SemanticSimilarity`** judge (`cosine_similarity >= 0.72`) in `tests/eval_rag.py`.
-* **Result:** `nDCG@5` jumped from **`0.6564` $\rightarrow$ `0.7140` (+5.8%)**, `Semantic Similarity` rose to **`0.8850`**, and true **`Semantic Context Precision`** was revealed at **`0.5837`** (nearly double the ID-based `0.3286`).
-
----
+  1. **Ranking Inversion:** Relevant chunks were retrieved in slots 3–5 rather than Rank 1–2, penalizing Average Precision.
+  2. **Page-Level Denominator Bias:** `reference_context_ids` included *all* chunks belonging to an expected PDF page (often 4–6 chunks per page), even when the answer resided in a single chunk. Retrieving that 1 exact answer chunk at Rank 1 scored `1/4 = 0.25`—a false negative.
+  3. **Lexical Rigidity:** Legal text paraphrased by the LLM failed strict string equality (`exact_match`), even when semantically faithful.
+* **Engineering Fix:** Introduced a **Two-Stage Retrieval Pipeline** (`fetch_k=15..20` via FAISS $\rightarrow$ `top_k=4..5` via Cross-Encoder `ms-marco-MiniLM`) and built a single-call batch-embedded **`SemanticContextPrecision`** and **`SemanticSimilarity`** judge (`cosine_similarity >= 0.72`).
+* **Result:** `nDCG@5` jumped from **`0.6564` $\rightarrow$ `0.7140` (+5.8%)**, `Semantic Similarity` rose to **`0.8850`**, and true **`Semantic Context Precision`** was revealed at **`0.5837`**.
 
 ### Iteration 2: Retrieval Depth Diminishing Returns (`k = 3` vs `4` vs `5` vs `8` vs `10`)
-* **Observation:** Increasing `k` from `3` $\rightarrow$ `4` $\rightarrow$ `5` $\rightarrow$ `8` improved `page_recall_at_k` from `0.733` $\rightarrow$ `0.767` $\rightarrow$ `0.800` $\rightarrow$ `0.833`. However, moving from **`k=8` to `k=10` yielded `0.000` recall gain (`0.8333` flat)** while dropping `page_precision_at_k` from `0.1125` to `0.0900`.
-* **Decision:** Capped production `top_k` at **`4` or `5`**, avoiding unnecessary context bloat and latency while capturing ~89% semantic answer accuracy.
-
----
+* **Observation:** Increasing `k` from `3` $\rightarrow$ `8` improved `page_recall_at_k` (`0.733` $\rightarrow$ `0.833`), but moving from **`k=8` to `k=10` yielded `0.000` recall gain (`0.8333` flat)** while dropping `page_precision_at_k` to `0.0900`.
+* **Decision:** Capped production `top_k` at **`4` or `5`**, avoiding unnecessary context bloat and latency.
 
 ### Iteration 3: Fixed Character Splitting (800) vs. Recursive Semantic Chunking (550)
-* **Hypothesis:** Fixed 800-character slicing cuts regulatory definitions and FPI tables mid-clause. Splitting recursively on structural boundaries (`\n\n` $\rightarrow$ `\n` $\rightarrow$ `. `) and merging adjacent units via cosine token similarity (`chunk_size=550`) should eliminate cross-clause noise.
-* **Result & Trade-off:**
-  * **Win:** Recursive Semantic Chunking + Reranker achieved the **highest `Semantic Context Precision` across all 12 runs (`0.6702`, a `+8.6%` jump over fixed chunks)** because every retrieved chunk contained a clean, self-contained rule.
-  * **Trade-off:** Smaller 550-char chunks split multi-hop context across more fragments, slightly lowering `page_recall@5` (`0.733` vs `0.767`).
-
----
+* **Result & Trade-off:** Recursive boundary splitting (`\n\n` $\rightarrow$ `\n` $\rightarrow$ `. `) merged via cosine token similarity achieved the **highest `Semantic Context Precision` across all 12 runs (`0.6702`, `+8.6%` over fixed chunks)**, though smaller 550-char chunks slightly lowered `page_recall@5` (`0.733` vs `0.767`) on multi-hop queries.
 
 ### Iteration 4: Testing Hybrid Search (`60% Dense FAISS + 40% Okapi BM25` via RRF)
-* **Hypothesis:** Regulatory acronyms (`CKYCR`, `OVD`, `PML Rules, 2005`) and tabular categories (`FPI Category I/II/III`) might be missed by dense embeddings alone.
-* **Result:** Weighted Reciprocal Rank Fusion (`rrf_k=60`) improved exact chunk ID precision (`0.3286` $\rightarrow$ `0.3540`) and `exact_match` (`0.200` $\rightarrow$ `0.233`), but produced **zero `page_recall@5` improvement (`0.7667`)** and identical `nDCG@5` (`0.7140`).
-* **Architectural Lesson:** The remaining ~20% recall gap was not caused by English keyword misses—it was caused by **code-mixed Hinglish queries** (e.g., *"Bank certified copy kaise leta hai?"*) failing cross-lingual matching against English legal text and an English-only Cross-Encoder.
-
----
+* **Result:** Weighted Reciprocal Rank Fusion (`rrf_k=60`) improved exact chunk ID precision (`0.3286` $\rightarrow$ `0.3540`), but produced **zero `page_recall@5` improvement (`0.7667`)** because remaining misses were code-mixed Hinglish queries rather than missing English keywords.
 
 ### Iteration 5: Selective Hinglish Query Normalization (`retrieve_rewritten_reranked`)
-* **Engineering Fix:** Added a zero-overhead heuristic detector (`_needs_query_rewrite`) that checks for Devanagari script or Hinglish markers. Clean English queries bypass the rewriter completely (**0 extra API calls / 0 latency**), while Hinglish/Hindi queries are translated into formal RBI regulatory English before FAISS retrieval and Cross-Encoder reranking (while preserving the original user query for final answer synthesis).
-* **Result:** Achieved the **highest `Semantic Similarity` (`0.9091` — ~91% answer accuracy)** across the entire benchmark suite (`+2.4%` over standard reranking and `+4.0%` over baseline).
-
----
-
-## 3. Recommended Production Configuration
-
-Based on empirical accuracy, latency, and token economics:
-* **Chunking:** Recursive boundary-aware chunks (`650–750` chars) to balance self-contained rule precision with multi-hop table completeness.
-* **Retrieval:** Selective Hinglish-to-English Query Rewriter $\rightarrow$ Dense FAISS (`fetch_k=20`) $\rightarrow$ Cross-Encoder Reranker (`top_k=5`).
-* **Evaluation:** Track `Semantic Similarity` and `Semantic Context Precision` alongside `nDCG@k` rather than relying solely on brittle exact-string or page-wide ID metrics.
+* **Engineering Fix:** Added a zero-overhead heuristic detector (`_needs_query_rewrite`) so clean English queries incur **0 extra API calls**, while Hinglish/Hindi queries are translated into formal RBI regulatory English before retrieval and Cross-Encoder reranking.
