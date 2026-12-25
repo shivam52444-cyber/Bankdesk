@@ -1,0 +1,18 @@
+{
+  "dataset": "D:\\DATA science projects\\testing\\tests\\golden_dataset.json",
+  "chunks": "D:\\DATA science projects\\testing\\vector_store\\chunks.json",
+  "k": 8,
+  "case_count": 30,
+  "ragas_metrics": {
+    "exact_match": 0.23333333333333334,
+    "semantic_similarity": 0.8919065267015808,
+    "explicit_correctness": 0.23333333333333334,
+    "explicit_groundedness": 0.06666666666666667
+  },
+  "retrieval_metrics": {
+    "page_recall_at_k": 0.8333333333333334,
+    "page_precision_at_k": 0.1125,
+    "context_precision_at_k": 0.32125,
+    "ndcg_at_k": 0.6682562303973065
+  }
+}

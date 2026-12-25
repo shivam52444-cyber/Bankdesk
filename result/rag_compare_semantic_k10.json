@@ -1,0 +1,49 @@
+{
+  "dataset": "D:\\DATA science projects\\testing\\tests\\golden_dataset.json",
+  "chunks": "D:\\DATA science projects\\testing\\vector_store_semantic\\chunks.json",
+  "k": 10,
+  "case_count": 30,
+  "mode": "compare",
+  "baseline": {
+    "ragas_metrics": {
+      "exact_match": 0.23333333333333334,
+      "semantic_similarity": 0.8939771174358156,
+      "explicit_correctness": 0.23333333333333334,
+      "explicit_groundedness": 0.06666666666666667
+    },
+    "retrieval_metrics": {
+      "page_recall_at_k": 0.7666666666666667,
+      "page_precision_at_k": 0.08333333333333336,
+      "context_precision_at_k": 0.2098259479717813,
+      "ndcg_at_k": 0.577151209200911
+    }
+  },
+  "reranked": {
+    "ragas_metrics": {
+      "exact_match": 0.2,
+      "semantic_similarity": 0.8802705511432194,
+      "explicit_correctness": 0.23333333333333334,
+      "explicit_groundedness": 0.06666666666666667
+    },
+    "retrieval_metrics": {
+      "page_recall_at_k": 0.8166666666666667,
+      "page_precision_at_k": 0.0866666666666667,
+      "context_precision_at_k": 0.2488904320987654,
+      "ndcg_at_k": 0.6692832844683297
+    }
+  },
+  "deltas": {
+    "ragas_metrics": {
+      "exact_match": -0.033333333333333326,
+      "semantic_similarity": -0.013706566292596256,
+      "explicit_correctness": 0.0,
+      "explicit_groundedness": 0.0
+    },
+    "retrieval_metrics": {
+      "page_recall_at_k": 0.04999999999999993,
+      "page_precision_at_k": 0.003333333333333341,
+      "context_precision_at_k": 0.0390644841269841,
+      "ndcg_at_k": 0.09213207526741873
+    }
+  }
+}

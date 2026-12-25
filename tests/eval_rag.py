@@ -5,11 +5,22 @@ import asyncio
 import json
 import math
 import re
+import time
 from pathlib import Path
 from typing import TypedDict, cast
 
-from ragas.dataset_schema import EvaluationDataset, SingleTurnSample
-from ragas.metrics.collections import BaseMetric, ExactMatch
+import httpcore2
+import httpx2
+import numpy as np
+from google import genai
+from google.genai.errors import ClientError, ServerError
+from ragas.dataset_schema import (
+    EvaluationDataset,
+    MultiTurnSample,
+    SingleTurnSample,
+)
+from ragas.embeddings import GoogleEmbeddings
+from ragas.metrics.collections import BaseMetric, ExactMatch, SemanticSimilarity
 from ragas.metrics.result import MetricResult
 
 EXPECTED_SCHEMA = frozenset(
@@ -48,6 +59,8 @@ class ChunkRecord(TypedDict):
 
 class DatasetScores(TypedDict):
     exact_match: float
+    semantic_similarity: float
+    semantic_context_precision: float
     explicit_correctness: float
     explicit_groundedness: float
 
@@ -236,21 +249,25 @@ def validate_cases_against_chunks(
                 f"{case['id']}: expected_answer is not derived from expected pages"
             )
 
-
-import time
-from google.genai.errors import ClientError
-
 def build_evaluation_dataset(
     cases: list[GoldenCase],
     chunks: list[ChunkRecord],
     *,
     execute_rag: bool = False,
     k: int = 4,
+    mode: str = "baseline",
 ) -> EvaluationDataset:
+    if mode not in {"baseline", "reranked", "hybrid", "rewritten"}:
+        raise ValueError(
+            "mode must be 'baseline', 'reranked', 'hybrid', or 'rewritten'"
+        )
     if execute_rag:
         from rag_app import generator, retriever
+    else:
+        generator = None
+        retriever = None
 
-    samples: list[SingleTurnSample] = []
+    samples: list[SingleTurnSample | MultiTurnSample] = []
     for idx, case in enumerate(cases, start=1):
         expected_pair_set = {
             (page["source"], page["page"]) for page in case["expected_pages"]
@@ -263,11 +280,31 @@ def build_evaluation_dataset(
         contexts = [chunk["text"] for _, chunk in context_records]
         context_ids = [_context_id(index, chunk) for index, chunk in context_records]
         if execute_rag:
-            print(f"[{idx}/{len(cases)}] Running: {case['id']}")
+            assert retriever is not None
+            assert generator is not None
+            print(f"[{idx}/{len(cases)}] ({mode}) Running: {case['id']}")
             while True:
                 try:
-                    actual_context = retriever.retrieve(case["question"], k=k)
-                    response = generator.generate_answer(case["question"], actual_context)
+                    if mode == "reranked":
+                        actual_context = retriever.retrieve_reranked(
+                            case["question"],
+                            k=k,
+                        )
+                    elif mode == "hybrid":
+                        actual_context = retriever.retrieve_hybrid_reranked(
+                            case["question"],
+                            k=k,
+                        )
+                    elif mode == "rewritten":
+                        actual_context = retriever.retrieve_rewritten_reranked(
+                            case["question"],
+                            k=k,
+                        )
+                    else:
+                        actual_context = retriever.retrieve(case["question"], k=k)
+                    response = generator.generate_answer(
+                        case["question"], actual_context
+                    )
                     break
                 except ClientError as exc:
                     if exc.code == 429:
@@ -275,9 +312,18 @@ def build_evaluation_dataset(
                         time.sleep(60)
                     else:
                         raise
-                except Exception as exc:
-                    print(f"Network hiccup ({type(exc).__name__}). Retrying in 10s...")
+                except (
+                    ServerError,
+                    OSError,
+                    TimeoutError,
+                    httpcore2.NetworkError,
+                    httpx2.HTTPError,
+                ) as exc:
+                    print(
+                        f"Network/Server hiccup ({type(exc).__name__}). Retrying in 10s..."
+                    )
                     time.sleep(10)
+
             time.sleep(5)
             retrieved_contexts = [
                 cast(str, chunk.get("text")) for chunk in actual_context
@@ -302,6 +348,7 @@ def build_evaluation_dataset(
             )
         )
     return EvaluationDataset(samples=samples)
+
 
 class ExplicitCorrectnessJudge(BaseMetric):
     def __init__(self) -> None:
@@ -338,16 +385,94 @@ class ExplicitGroundednessJudge(BaseMetric):
         return MetricResult(value=score)
 
 
+def _compute_semantic_context_precision(
+    gemini_client: genai.Client,
+    reference: str,
+    retrieved_contexts: list[str],
+    threshold: float = 0.72,
+) -> float:
+    from rag_app import config
+
+    if not retrieved_contexts:
+        return 1.0 if _normalize(reference) == "i don't know" else 0.0
+    if _normalize(reference) == "i don't know":
+        return 0.0
+
+    texts = [reference, *retrieved_contexts]
+    response = gemini_client.models.embed_content(
+        model=config.EMBED_MODEL,
+        contents=texts,
+    )
+    if not response.embeddings or len(response.embeddings) != len(texts):
+        return 0.0
+
+    vecs = np.asarray([e.values for e in response.embeddings], dtype=np.float32)
+    norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+    vecs = vecs / np.maximum(norms, 1e-12)
+
+    ref_vec = vecs[0]
+    chunk_vecs = vecs[1:]
+    sims = chunk_vecs @ ref_vec
+
+    relevant_seen = 0
+    ap_sum = 0.0
+    for rank, sim in enumerate(sims, start=1):
+        if float(sim) >= threshold:
+            relevant_seen += 1
+            ap_sum += relevant_seen / rank
+
+    return ap_sum / relevant_seen if relevant_seen > 0 else 0.0
+
+
 async def _score_dataset(dataset: EvaluationDataset) -> DatasetScores:
+    from rag_app import config
+
+    gemini_client = genai.Client(api_key=config._load_api_key())
+    embeddings = GoogleEmbeddings(client=gemini_client, model=config.EMBED_MODEL)
+
     exact_match = ExactMatch()
+    semantic_sim = SemanticSimilarity(embeddings=embeddings)
     correctness = ExplicitCorrectnessJudge()
     groundedness = ExplicitGroundednessJudge()
     samples = cast(list[SingleTurnSample], dataset.samples)
 
-    async def score_sample(sample: SingleTurnSample) -> tuple[float, float, float]:
+    async def score_sample(
+        sample: SingleTurnSample,
+    ) -> tuple[float, float, float, float, float]:
         response = sample.response or ""
         reference = sample.reference or ""
         contexts = sample.retrieved_contexts or []
+
+        while True:
+            try:
+                semantic_result = await semantic_sim.ascore(
+                    response=response, reference=reference
+                )
+                sem_ctx_prec = await asyncio.to_thread(
+                    _compute_semantic_context_precision,
+                    gemini_client,
+                    reference,
+                    contexts,
+                )
+                break
+            except ClientError as exc:
+                if exc.code == 429:
+                    print("Embedding rate limit hit during scoring. Waiting 60s...")
+                    await asyncio.sleep(60)
+                else:
+                    raise
+            except (
+                ServerError,
+                OSError,
+                TimeoutError,
+                httpcore2.NetworkError,
+                httpx2.HTTPError,
+            ) as exc:
+                print(
+                    f"Scoring network hiccup ({type(exc).__name__}). Retrying in 10s..."
+                )
+                await asyncio.sleep(10)
+
         exact_result, correctness_result, groundedness_result = await asyncio.gather(
             exact_match.ascore(response=response, reference=reference),
             correctness.ascore(response=response, reference=reference),
@@ -358,17 +483,29 @@ async def _score_dataset(dataset: EvaluationDataset) -> DatasetScores:
         )
         return (
             float(exact_result.value),
+            float(semantic_result.value),
+            float(sem_ctx_prec),
             float(correctness_result.value),
             float(groundedness_result.value),
         )
 
-    results = await asyncio.gather(*(score_sample(sample) for sample in samples))
-    if not results:
+    if not samples:
         raise ValueError("evaluation dataset contains no samples")
+
+    print("Scoring samples (including SemanticSimilarity & SemanticContextPrecision)...")
+    results: list[tuple[float, float, float, float, float]] = []
+    for idx, sample in enumerate(samples, start=1):
+        print(f"Scoring [{idx}/{len(samples)}]")
+        results.append(await score_sample(sample))
+        await asyncio.sleep(2)
+
+    count = len(results)
     return {
-        "exact_match": sum(result[0] for result in results) / len(results),
-        "explicit_correctness": sum(result[1] for result in results) / len(results),
-        "explicit_groundedness": sum(result[2] for result in results) / len(results),
+        "exact_match": sum(result[0] for result in results) / count,
+        "semantic_similarity": sum(result[1] for result in results) / count,
+        "semantic_context_precision": sum(result[2] for result in results) / count,
+        "explicit_correctness": sum(result[3] for result in results) / count,
+        "explicit_groundedness": sum(result[4] for result in results) / count,
     }
 
 
@@ -469,6 +606,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="retrieve and generate answers with the live RAG application",
     )
+    parser.add_argument(
+        "--mode",
+        choices=("baseline", "reranked",'hybrid','rewritten', "compare"),
+        help="live retrieval mode (default: dry run)",
+    )
     return parser
 
 
@@ -477,23 +619,64 @@ def main(argv: list[str] | None = None) -> int:
     cases = load_cases(args.dataset)
     chunks = load_chunks(args.chunks)
     validate_cases_against_chunks(cases, chunks)
-    dataset = build_evaluation_dataset(
-        cases,
-        chunks,
-        execute_rag=args.execute_rag,
-        k=args.k,
-    )
-    scores = evaluate_dataset(dataset)
-    retrieval = evaluate_retrieval(dataset, cases, k=args.k)
+    mode = args.mode
+    if args.execute_rag and mode is None:
+        mode = "baseline"
+    if mode == "compare":
+        modes = ("baseline", "reranked")
+    elif mode in {"baseline", "reranked", "hybrid","rewritten"}:
+        modes = (mode,)
+    else:
+        modes = ("baseline",)
+
+    results: dict[str, dict[str, object]] = {}
+    for result_mode in modes:
+        dataset = build_evaluation_dataset(
+            cases,
+            chunks,
+            execute_rag=mode is not None,
+            k=args.k,
+            mode=result_mode,
+        )
+        results[result_mode] = {
+            "ragas_metrics": evaluate_dataset(dataset),
+            "retrieval_metrics": evaluate_retrieval(dataset, cases, k=args.k),
+        }
 
     output: dict[str, object] = {
         "dataset": str(args.dataset),
         "chunks": str(args.chunks),
         "k": args.k,
         "case_count": len(cases),
-        "ragas_metrics": scores,
-        "retrieval_metrics": retrieval,
+        "mode": mode or "dry-run",
     }
+    if mode == "compare":
+        baseline = results["baseline"]
+        reranked = results["reranked"]
+        baseline_ragas = cast(DatasetScores, baseline["ragas_metrics"])
+        reranked_ragas = cast(DatasetScores, reranked["ragas_metrics"])
+        baseline_retrieval = cast(
+            RetrievalMetrics,
+            baseline["retrieval_metrics"],
+        )
+        reranked_retrieval = cast(
+            RetrievalMetrics,
+            reranked["retrieval_metrics"],
+        )
+        output["baseline"] = baseline
+        output["reranked"] = reranked
+        output["deltas"] = {
+            "ragas_metrics": {
+                metric: reranked_ragas[metric] - baseline_ragas[metric]
+                for metric in baseline_ragas
+            },
+            "retrieval_metrics": {
+                metric: reranked_retrieval[metric] - baseline_retrieval[metric]
+                for metric in baseline_retrieval
+            },
+        }
+    else:
+        output.update(results[modes[0]])
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         json.dumps(output, indent=2, ensure_ascii=False) + "\n",
@@ -501,6 +684,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(json.dumps(output, indent=2, ensure_ascii=False))
     return 0
+
+
+
+
 
 
 if __name__ == "__main__":
